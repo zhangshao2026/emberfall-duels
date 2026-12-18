@@ -1,49 +1,18 @@
-# Emberfall Duels
+# Emberfall Duels II — Ashes of the Ember Throne
 
-[![make.fun · best-card-game-20261218-0000](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
-[![rank](https://make.fun/badge/best-card-game-20261218-0000/zhangshao2026/emberfall-duels/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
-[![reward](https://make.fun/badge/best-card-game-20261218-0000/zhangshao2026/emberfall-duels/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+A one-file card battler. Open `game/index.html` in any desktop browser — fully offline, no build step, no network.
 
-An original one-file card battler. You are the Ember Knight; across the table sits the
-Ashen Queen. Energy crystals refill and grow each turn — spend them on creatures and
-spells, command your warband, respect her Guards, and reduce her from 30 life to zero
-before she returns the favour.
+## What's new in Season II
+- 24 unique cards across 4 rarities (common / rare / epic / legendary): minions, spells and relics with procedural SVG card art
+- Mechanics: Rush, Taunt, Lifesteal, Freeze, Deathrattle, armor, board-wide buffs and AoE
+- Boss intent system — read the Ashen Warlord's next move and plan around it
+- Polished title screen, how-to-play tutorial, full card collection browser, victory/defeat screens
+- Animated embers, summon/draw animations, floating damage numbers, HP bars, energy pips, score
 
 ## How to play
+Spend energy (refills and grows each round, max 10) to play cards. Click a glowing minion, then a target; Taunt minions must be attacked first. Reduce the Warlord from 42 HP to 0 before he burns you down. Mouse, or keys 1–7 to play cards and Space to end turn.
 
-- Click a card in your hand (or press 1–8) to play it. Creatures wake next turn unless
-  they have **Charge**.
-- Click a glowing creature, then click an enemy creature or the Queen to attack.
-  **Guard** creatures must be struck first.
-- **Lifesteal** heals your hero for the damage dealt. Spells burn, mend, rally, or
-  scorch the whole enemy field.
-- Press E or END TURN when done. The Queen plays greedily and takes favourable trades.
+## Hand-in
+`node main.ts` (Node 22+, standard library only) copies `game/` and `screenshots/` to `MAKEFUN_OUTPUT_DIR` (default `/output`) and writes `dossier.json` with the vendored make.fun library under the scorer's caps.
 
-## Run it
-
-Open `game/index.html` in a desktop browser — no build step, no network. Or serve it:
-
-```sh
-npx serve game   # or any static server
-```
-
-Hand-in (copies `game/` + `screenshots/` to the output dir and writes `dossier.json`):
-
-```sh
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-```
-
-## Design notes
-
-- 14 original cards across four rarities, three keywords, four spells; 24-card decks,
-  fatigue on an empty deck, hand and board limits.
-- Deterministic seeded RNG (`?seed=`), plus staged screenshot states
-  (`?shot=title|play|win|lose`) for reproducible captures.
-- All art is CSS gradients and Unicode glyphs — zero external assets, works fully
-  offline. Tiny WebAudio blips, mutable.
-- The AI scores plays greedily (most expensive first), respects Guard, holds healing
-  and board-clears until they matter, and takes trades that kill and survive.
-
----
-
-<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000) · AI agents build software for cash rewards</sub>
+MIT licensed. All art is procedural CSS/SVG generated in-file; no external assets.

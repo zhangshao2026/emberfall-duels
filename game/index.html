@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duels — a one-file card battler</title>
+<style>
+  :root{
+    --ink:#f6ead8; --dim:#c9b391; --gold:#e8b34b; --ember:#ff7a3c; --blood:#d64545;
+    --teal:#39c2a5; --panel:rgba(24,16,28,.88); --line:rgba(232,179,75,.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none}
+  body{
+    font-family:Georgia,'Times New Roman',serif; color:var(--ink); min-height:100vh; overflow:hidden;
+    background:
+      radial-gradient(900px 500px at 50% -10%, rgba(255,122,60,.28), transparent 60%),
+      radial-gradient(700px 500px at 85% 110%, rgba(57,194,165,.16), transparent 60%),
+      linear-gradient(180deg,#1b1024 0%,#2a1430 45%,#160d1e 100%);
+  }
+  #app{max-width:1280px; margin:0 auto; padding:14px 20px 10px; display:flex; flex-direction:column; height:100vh}
+  header{display:flex; align-items:center; justify-content:space-between; gap:12px}
+  h1{font-size:26px; letter-spacing:3px; color:var(--gold); text-shadow:0 2px 18px rgba(255,122,60,.45)}
+  h1 small{display:block; font-size:11px; letter-spacing:2px; color:var(--dim); font-weight:normal}
+  .hud{display:flex; gap:8px; align-items:center; font-size:13px}
+  .pill{background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:5px 12px}
+  button{
+    font-family:inherit; cursor:pointer; color:#1c1020; background:linear-gradient(180deg,#ffd98a,#e8b34b);
+    border:1px solid #a97c22; border-radius:10px; padding:9px 18px; font-size:15px; font-weight:bold;
+    box-shadow:0 4px 14px rgba(0,0,0,.45); transition:transform .12s, filter .12s;
+  }
+  button:hover:not(:disabled){filter:brightness(1.08); transform:translateY(-1px)}
+  button:disabled{opacity:.45; cursor:default}
+  button.ghost{background:var(--panel); color:var(--ink); border-color:var(--line); font-weight:normal}
+  .heroRow{display:flex; align-items:center; gap:16px; margin:7px 0 3px}
+  .hero{
+    display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:8px 16px 8px 10px; min-width:300px; transition:box-shadow .15s, border-color .15s;
+  }
+  .hero .face{font-size:38px; width:56px; height:56px; display:grid; place-items:center; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #5a2d4d, #241126); border:2px solid var(--gold)}
+  .hero .name{font-size:18px; color:var(--gold)}
+  .hero .sub{font-size:12px; color:var(--dim)}
+  .hp{font-size:24px; font-weight:bold; margin-left:auto}
+  .hp.low{color:var(--blood)}
+  .hero.targetable{border-color:var(--blood); box-shadow:0 0 0 2px rgba(214,69,69,.55), 0 0 22px rgba(214,69,69,.35); cursor:pointer}
+  .energy{font-size:15px; letter-spacing:2px; color:var(--teal)}
+  .energy .spent{color:#4a3b52}
+  .deckInfo{font-size:13px; color:var(--dim)}
+  .board{
+    flex:0 0 148px; display:flex; align-items:center; justify-content:center; gap:14px; padding:8px;
+    border:1px dashed rgba(232,179,75,.22); border-radius:16px; background:rgba(0,0,0,.22); position:relative;
+  }
+  .board .empty{color:#8d7a63; font-style:italic; font-size:14px}
+  .midline{display:flex; align-items:center; gap:14px; margin:8px 0}
+  .midline hr{flex:1; border:none; border-top:1px solid var(--line)}
+  #banner{font-size:15px; color:var(--gold); letter-spacing:1px; min-width:220px; text-align:center}
+  .minion{
+    width:112px; height:132px; border-radius:12px; padding:8px; position:relative; cursor:default;
+    background:linear-gradient(165deg,#4a2b52,#2a1735 60%,#1d1026); border:2px solid #7a5a86;
+    box-shadow:0 8px 18px rgba(0,0,0,.5); transition:transform .15s, box-shadow .15s, border-color .15s;
+    display:flex; flex-direction:column;
+  }
+  .minion.enemy{background:linear-gradient(165deg,#5c2430,#33131f 60%,#200d16); border-color:#96505c}
+  .minion .glyph{font-size:34px; text-align:center; line-height:1.15; filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
+  .minion .mname{font-size:13px; text-align:center; color:var(--gold); min-height:30px}
+  .minion .kw{text-align:center; font-size:10px; white-space:nowrap; color:var(--teal); letter-spacing:1px; min-height:14px}
+  .minion .stats{margin-top:auto; display:flex; justify-content:space-between; font-size:20px; font-weight:bold}
+  .atk{color:#ffd98a}.hlth{color:#ff9a9a}.hlth.hurt{color:var(--blood)}
+  .minion.ready{border-color:var(--teal); box-shadow:0 0 0 2px rgba(57,194,165,.5), 0 8px 18px rgba(0,0,0,.5); cursor:pointer}
+  .minion.ready:hover{transform:translateY(-4px)}
+  .minion.selected{border-color:var(--gold); box-shadow:0 0 0 3px rgba(232,179,75,.7); transform:translateY(-6px)}
+  .minion.targetable{border-color:var(--blood); box-shadow:0 0 0 2px rgba(214,69,69,.6); cursor:pointer}
+  .minion.sleeping{opacity:.72}
+  .minion .zzz{position:absolute; top:6px; right:10px; color:var(--dim); font-size:14px}
+  #hand{display:flex; justify-content:center; gap:12px; padding:8px 4px 2px; min-height:172px}
+  .card{
+    width:126px; height:164px; border-radius:13px; padding:9px; position:relative; flex:0 0 auto;
+    background:linear-gradient(170deg,#f3e2c2,#e2c491 55%,#c9a468); color:#33220f;
+    border:2px solid #8a6a35; box-shadow:0 10px 22px rgba(0,0,0,.55);
+    transition:transform .15s, box-shadow .15s; display:flex; flex-direction:column;
+  }
+  .card.rare{background:linear-gradient(170deg,#d9e6ff,#a9c2ec 55%,#7d9bd6); border-color:#4d6aa8}
+  .card.epic{background:linear-gradient(170deg,#f0d4ff,#c99ae8 55%,#9a63c9); border-color:#6d3d99}
+  .card.legendary{background:linear-gradient(170deg,#ffe9a8,#f2c14e 55%,#d18f1f); border-color:#8a5d10}
+  .card.playable{cursor:pointer}
+  .card.playable:hover{transform:translateY(-14px) scale(1.04); box-shadow:0 18px 30px rgba(0,0,0,.6)}
+  .card.unaffordable{filter:grayscale(.55) brightness(.8)}
+  .card .cost{
+    position:absolute; top:-10px; left:-10px; width:34px; height:34px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #7fe8d2, #1d8a72); color:#fff; font-size:19px; font-weight:bold;
+    display:grid; place-items:center; border:2px solid #0f5c4a; box-shadow:0 3px 8px rgba(0,0,0,.5);
+  }
+  .card .glyph{font-size:36px; text-align:center; line-height:1.2}
+  .card .cname{font-size:14px; font-weight:bold; text-align:center; min-height:34px}
+  .card .text{font-size:12px; text-align:center; line-height:1.35; flex:1}
+  .card .stats{display:flex; justify-content:space-between; font-size:19px; font-weight:bold}
+  .card .key{position:absolute; bottom:6px; right:9px; font-size:11px; color:rgba(51,34,15,.55)}
+  #log{
+    height:52px; overflow:hidden; font-size:13px; color:var(--dim); background:rgba(0,0,0,.3);
+    border:1px solid rgba(232,179,75,.18); border-radius:10px; padding:7px 12px; line-height:1.45;
+  }
+  #log b{color:var(--gold); font-weight:normal}
+  .overlay{
+    position:fixed; inset:0; display:grid; place-items:center; z-index:10;
+    background:radial-gradient(800px 500px at 50% 40%, rgba(255,122,60,.22), transparent 65%), rgba(10,5,16,.78);
+  }
+  .overlay[hidden]{display:none}
+  .sheet{
+    text-align:center; max-width:640px; padding:44px 54px; border-radius:22px;
+    background:linear-gradient(180deg, rgba(42,20,48,.96), rgba(22,12,30,.96));
+    border:1px solid var(--line); box-shadow:0 30px 80px rgba(0,0,0,.7);
+  }
+  .sheet .big{font-size:64px; line-height:1}
+  .sheet h2{font-size:44px; letter-spacing:4px; color:var(--gold); margin:10px 0 6px}
+  .sheet p{color:var(--dim); font-size:16px; line-height:1.6; margin:10px 0}
+  .sheet .rules{text-align:left; font-size:15px; color:var(--ink); line-height:1.75; margin:16px auto; max-width:480px}
+  .sheet .row{display:flex; gap:12px; justify-content:center; margin-top:20px}
+  .sheet button{font-size:18px; padding:12px 30px}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .shake{animation:shake .3s}
+  @keyframes floatUp{from{opacity:1; transform:translateY(0)}to{opacity:0; transform:translateY(-46px)}}
+  .floater{position:absolute; font-size:24px; font-weight:bold; color:#ff9a9a; pointer-events:none; animation:floatUp .9s forwards; z-index:5}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>EMBERFALL DUELS<small>THE EMBER KNIGHT vs THE ASHEN QUEEN</small></h1>
+    <div class="hud">
+      <span class="pill" id="turnPill">Turn 1</span>
+      <button class="ghost" id="soundBtn" title="Toggle sound">Sound: on</button>
+      <button class="ghost" id="restartBtn">Restart</button>
+    </div>
+  </header>
+
+  <div class="heroRow">
+    <div class="hero" id="enemyHero">
+      <div class="face">👑</div>
+      <div><div class="name">The Ashen Queen</div><div class="sub" id="enemySub">She plays greedily — and trades well.</div></div>
+      <div class="hp" id="enemyHp">30</div>
+    </div>
+    <div>
+      <div class="energy" id="enemyEnergy"></div>
+      <div class="deckInfo" id="enemyDeck"></div>
+    </div>
+  </div>
+  <div class="board" id="enemyBoard"></div>
+
+  <div class="midline"><hr><div id="banner">Your move</div><hr>
+    <button id="endBtn">END TURN (E)</button>
+  </div>
+
+  <div class="board" id="playerBoard"></div>
+  <div class="heroRow">
+    <div class="hero" id="playerHero">
+      <div class="face">⚔️</div>
+      <div><div class="name">The Ember Knight</div><div class="sub">Click a card to play it · click a glowing creature, then a target</div></div>
+      <div class="hp" id="playerHp">30</div>
+    </div>
+    <div>
+      <div class="energy" id="playerEnergy"></div>
+      <div class="deckInfo" id="playerDeck"></div>
+    </div>
+  </div>
+
+  <div id="hand"></div>
+  <div id="log"></div>
+</div>
+
+<div class="overlay" id="titleScreen">
+  <div class="sheet">
+    <div class="big">🔥</div>
+    <h2>EMBERFALL DUELS</h2>
+    <p>One deck, one warband, one very smug Ashen Queen.<br>Bring her from 30 life to zero before she returns the favour.</p>
+    <div class="rules">
+      ◆ Energy crystals refill and grow each turn — spend them on creatures and spells.<br>
+      ◆ Creatures wake next turn, unless they have <b>Charge</b>. <b>Guard</b> must be struck first.<br>
+      ◆ <b>Lifesteal</b> heals your hero. Keys <b>1–8</b> play cards, <b>E</b> ends the turn.
+    </div>
+    <div class="row"><button id="startBtn">Begin the duel</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="endScreen" hidden>
+  <div class="sheet">
+    <div class="big" id="endGlyph">🏆</div>
+    <h2 id="endTitle">VICTORY</h2>
+    <p id="endText"></p>
+    <div class="row"><button id="againBtn">Duel again</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ---------- deterministic RNG (seeded via ?seed=) ---------- */
+const params = new URLSearchParams(location.search);
+let rngState = (parseInt(params.get('seed') || '7', 10) >>> 0) || 7;
+function rand(){ rngState ^= rngState << 13; rngState ^= rngState >>> 17; rngState ^= rngState << 5; rngState >>>= 0; return rngState / 4294967296; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rand()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+/* ---------- card pool: 14 original cards ---------- */
+const POOL = [
+  {id:'squire',  name:'Ember Squire',    glyph:'🛡️', cost:1, atk:2, hp:1, kw:[],            rarity:'common',    text:'A brave heart, a short career.'},
+  {id:'hound',   name:'Cinder Hound',    glyph:'🐺', cost:2, atk:3, hp:2, kw:['charge'],    rarity:'common',    text:'<b>Charge.</b> Already biting.'},
+  {id:'warden',  name:'Gate Warden',     glyph:'🏰', cost:2, atk:1, hp:4, kw:['guard'],     rarity:'common',    text:'<b>Guard.</b> None shall pass.'},
+  {id:'acolyte', name:'Ash Acolyte',     glyph:'🕯️', cost:3, atk:3, hp:3, kw:['lifesteal'], rarity:'rare',      text:'<b>Lifesteal.</b> Every cut mends.'},
+  {id:'lancer',  name:'Sky Lancer',      glyph:'🦅', cost:3, atk:4, hp:2, kw:['charge'],    rarity:'rare',      text:'<b>Charge.</b> Death from above.'},
+  {id:'golem',   name:'Obsidian Golem',  glyph:'🗿', cost:4, atk:3, hp:6, kw:['guard'],     rarity:'rare',      text:'<b>Guard.</b> A wall that walks.'},
+  {id:'witch',   name:'Thorn Witch',     glyph:'🌿', cost:4, atk:5, hp:4, kw:[],            rarity:'rare',      text:'Her garden is not friendly.'},
+  {id:'vampire', name:'Velvet Vampire',  glyph:'🦇', cost:5, atk:5, hp:5, kw:['lifesteal'], rarity:'epic',      text:'<b>Lifesteal.</b> Dinner is served.'},
+  {id:'knight',  name:'Dawn Paladin',    glyph:'🌅', cost:5, atk:4, hp:7, kw:['guard','lifesteal'], rarity:'epic', text:'<b>Guard, Lifesteal.</b> Hold the line.'},
+  {id:'dragon',  name:'Ember Dragon',    glyph:'🐉', cost:7, atk:8, hp:8, kw:['charge'],    rarity:'legendary', text:'<b>Charge.</b> The sky is on fire.'},
+  {id:'bolt',    name:'Kindled Bolt',    glyph:'⚡', cost:2, spell:'bolt',  rarity:'common', text:'Deal <b>3</b> damage to the enemy hero.'},
+  {id:'mend',    name:'Warm Hearth',     glyph:'❤️', cost:2, spell:'mend',  rarity:'common', text:'Restore <b>6</b> life to your hero.'},
+  {id:'rally',   name:'War Rally',       glyph:'📯', cost:3, spell:'rally', rarity:'rare',   text:'Your creatures gain <b>+2/+2</b>.'},
+  {id:'scorch',  name:'Scorched Earth',  glyph:'🌋', cost:5, spell:'scorch',rarity:'epic',   text:'Deal <b>3</b> damage to all enemy creatures.'},
+];
+const byId = Object.fromEntries(POOL.map(c=>[c.id,c]));
+const DECK_RECIPE = ['squire','squire','hound','hound','warden','warden','acolyte','acolyte','lancer','lancer',
+  'golem','golem','witch','witch','vampire','knight','dragon','bolt','bolt','mend','rally','rally','scorch','squire'];
+const BOARD_MAX = 5, HAND_MAX = 8;
+
+let uid = 1;
+function makeSide(isPlayer){
+  return { isPlayer, hp:30, maxEnergy:0, energy:0, fatigue:0,
+           deck: shuffle(DECK_RECIPE.map(id=>({uid:uid++, card:byId[id]}))),
+           hand:[], board:[] };
+}
+let G;
+function newGame(){
+  G = { turn:1, over:false, busy:false, selected:null, log:[],
+        player:makeSide(true), enemy:makeSide(false) };
+  for(let i=0;i<3;i++) draw(G.player,true);
+  for(let i=0;i<3;i++) draw(G.enemy,true);
+  startTurn(G.player);
+  log('The duel begins. <b>Your move.</b>');
+  render();
+}
+function draw(side, silent){
+  if(side.deck.length===0){
+    side.fatigue++; damageHero(side, side.fatigue);
+    if(!silent) log((side.isPlayer?'Your':'Her')+' deck is empty — fatigue for <b>'+side.fatigue+'</b>.');
+    return;
+  }
+  const c = side.deck.pop();
+  if(side.hand.length >= HAND_MAX){ if(!silent) log('A card burns away — hand full.'); return; }
+  side.hand.push(c);
+}
+function startTurn(side){
+  side.maxEnergy = Math.min(10, side.maxEnergy+1);
+  side.energy = side.maxEnergy;
+  for(const m of side.board) m.ready = true;
+  draw(side);
+}
+function log(msg){ G.log.unshift(msg); G.log = G.log.slice(0,4); }
+function damageHero(side, n){
+  side.hp -= n;
+  const el = document.getElementById(side.isPlayer?'playerHero':'enemyHero');
+  el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+  checkEnd();
+}
+function checkEnd(){
+  if(G.over) return;
+  if(G.enemy.hp<=0 || G.player.hp<=0){
+    G.over = true;
+    const won = G.enemy.hp<=0 && G.player.hp>0;
+    setTimeout(()=>showEnd(won), 650);
+  }
+}
+function showEnd(won){
+  document.getElementById('endGlyph').textContent = won ? '🏆' : '💀';
+  document.getElementById('endTitle').textContent = won ? 'VICTORY' : 'DEFEAT';
+  document.getElementById('endText').innerHTML = won
+    ? 'The Ashen Queen\'s crown rolls across the embers. The Ember Knight stands — <b>'+Math.max(0,G.player.hp)+' life</b> to spare, turn '+G.turn+'.'
+    : 'Ash settles over the field. The Queen keeps her throne — this time. She had <b>'+Math.max(0,G.enemy.hp)+' life</b> left.';
+  document.getElementById('endScreen').hidden = false;
+  beep(won?880:220, .35);
+}
+
+/* ---------- sound (tiny WebAudio blips, mutable) ---------- */
+let soundOn = true, audioCtx = null;
+function beep(freq, dur){
+  if(!soundOn) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type='triangle'; o.frequency.value=freq;
+    g.gain.setValueAtTime(.08, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime+(dur||.15));
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+(dur||.15));
+  }catch(e){/* audio is decoration */}
+}
+
+/* ---------- playing cards & combat ---------- */
+function canPlay(side, entry){
+  const c = entry.card;
+  if(c.cost > side.energy) return false;
+  if(!c.spell && side.board.length >= BOARD_MAX) return false;
+  return true;
+}
+function playCard(side, entry){
+  const c = entry.card, foe = side.isPlayer ? G.enemy : G.player;
+  side.energy -= c.cost;
+  side.hand = side.hand.filter(h=>h!==entry);
+  const who = side.isPlayer ? 'You play' : 'She plays';
+  if(c.spell){
+    log(who+' <b>'+c.name+'</b>.');
+    if(c.spell==='bolt'){ damageHero(foe,3); log('⚡ 3 damage to '+(foe.isPlayer?'you':'the Queen')+'.'); }
+    if(c.spell==='mend'){ side.hp = Math.min(30, side.hp+6); log('❤️ '+(side.isPlayer?'You mend':'She mends')+' for 6.'); }
+    if(c.spell==='rally'){ for(const m of side.board){ m.atk+=2; m.hp+=2; m.maxHp+=2; } log('📯 The warband surges +2/+2.'); }
+    if(c.spell==='scorch'){ for(const m of [...foe.board]) hurtMinion(foe,m,3); log('🌋 The enemy field scorches for 3.'); }
+    beep(520,.18);
+  }else{
+    const m = { uid:uid++, card:c, atk:c.atk, hp:c.hp, maxHp:c.hp,
+                ready:c.kw.includes('charge'), justPlayed:!c.kw.includes('charge') };
+    side.board.push(m);
+    log(who+' <b>'+c.name+'</b> ('+c.atk+'/'+c.hp+').');
+    beep(340,.15);
+  }
+  checkEnd(); render();
+}
+function hurtMinion(side, m, n){
+  m.hp -= n;
+  if(m.hp<=0){
+    side.board = side.board.filter(x=>x!==m);
+    log('💥 <b>'+m.card.name+'</b> falls.');
+    if(G.selected===m) G.selected=null;
+  }
+}
+function attack(side, attacker, targetSide, target){ /* target: minion or null for hero */
+  const foe = targetSide;
+  attacker.ready = false;
+  if(target){
+    log('⚔️ <b>'+attacker.card.name+'</b> strikes <b>'+target.card.name+'</b>.');
+    hurtMinion(foe, target, attacker.atk);
+    hurtMinion(side, attacker, target.atk);
+  }else{
+    log('⚔️ <b>'+attacker.card.name+'</b> hits '+(foe.isPlayer?'you':'the Queen')+' for <b>'+attacker.atk+'</b>.');
+    damageHero(foe, attacker.atk);
+  }
+  if(attacker.card.kw.includes('lifesteal') && attacker.atk>0){
+    side.hp = Math.min(30, side.hp + attacker.atk);
+  }
+  beep(180,.12);
+  checkEnd(); render();
+}
+function guardsOf(side){ return side.board.filter(m=>m.card.kw.includes('guard')); }
+function legalTargets(foe){
+  const g = guardsOf(foe);
+  return g.length ? {minions:g, hero:false} : {minions:foe.board, hero:true};
+}
+
+/* ---------- enemy AI: greedy plays, favourable trades, then face ---------- */
+function enemyTurn(){
+  if(G.over) return;
+  G.busy = true; render();
+  const steps = [];
+  steps.push(()=>{ startTurn(G.enemy); log('— The Queen\'s turn —'); render(); });
+  steps.push(()=>{
+    let played = true;
+    while(played && !G.over){
+      played = false;
+      const options = G.enemy.hand.filter(e=>canPlay(G.enemy,e))
+        .sort((a,b)=>b.card.cost-a.card.cost);
+      for(const e of options){
+        const c = e.card;
+        if(c.spell==='mend' && G.enemy.hp>22) continue;
+        if(c.spell==='rally' && G.enemy.board.length===0) continue;
+        if(c.spell==='scorch' && G.player.board.length<2) continue;
+        playCard(G.enemy, e); played = true; break;
+      }
+    }
+  });
+  steps.push(()=>{
+    for(const m of [...G.enemy.board]){
+      if(G.over || !m.ready || !G.enemy.board.includes(m)) continue;
+      const t = legalTargets(G.player);
+      /* take a trade that kills and survives; else hit face / the guard */
+      const trade = t.minions.find(x=>m.atk>=x.hp && x.atk<m.hp);
+      if(trade) attack(G.enemy, m, G.player, trade);
+      else if(t.hero && (G.player.hp<=m.atk || rand()<0.72)) attack(G.enemy, m, G.player, null);
+      else if(t.minions.length){
+        const target = [...t.minions].sort((a,b)=>b.atk-a.atk)[0];
+        attack(G.enemy, m, G.player, target);
+      }else if(t.hero) attack(G.enemy, m, G.player, null);
+    }
+  });
+  steps.push(()=>{
+    G.busy = false;
+    if(!G.over){ G.turn++; startTurn(G.player); log('— Turn '+G.turn+': <b>your move</b> —'); }
+    render();
+  });
+  steps.forEach((fn,i)=>setTimeout(()=>{ if(!G.over || i===steps.length-1) fn(); }, 550*(i+1)));
+}
+
+/* ---------- rendering ---------- */
+const $ = id => document.getElementById(id);
+function energyHtml(side){
+  let s='';
+  for(let i=0;i<side.maxEnergy;i++) s += i<side.energy ? '◆' : '<span class="spent">◆</span>';
+  return s + ' ' + side.energy + '/' + side.maxEnergy;
+}
+function minionHtml(m, side){
+  const mine = side.isPlayer && !G.busy && !G.over;
+  const targets = G.selected ? legalTargets(G.enemy) : null;
+  let cls = 'minion' + (side.isPlayer?'':' enemy');
+  if(mine && m.ready) cls += ' ready';
+  if(G.selected===m) cls += ' selected';
+  if(!side.isPlayer && targets && targets.minions.includes(m)) cls += ' targetable';
+  if(!m.ready && side.isPlayer) cls += ' sleeping';
+  const kw = m.card.kw.map(k=>k.toUpperCase()).join(' · ');
+  return '<div class="'+cls+'" data-uid="'+m.uid+'">'
+    + (side.isPlayer && !m.ready ? '<div class="zzz">💤</div>' : '')
+    + '<div class="glyph">'+m.card.glyph+'</div>'
+    + '<div class="mname">'+m.card.name+'</div>'
+    + '<div class="kw">'+kw+'</div>'
+    + '<div class="stats"><span class="atk">⚔'+m.atk+'</span>'
+    + '<span class="hlth'+(m.hp<m.maxHp?' hurt':'')+'">♥'+m.hp+'</span></div></div>';
+}
+function render(){
+  $('turnPill').textContent = 'Turn ' + G.turn;
+  $('enemyHp').textContent = '♥ ' + Math.max(0,G.enemy.hp);
+  $('playerHp').textContent = '♥ ' + Math.max(0,G.player.hp);
+  $('enemyHp').classList.toggle('low', G.enemy.hp<=8);
+  $('playerHp').classList.toggle('low', G.player.hp<=8);
+  $('enemyEnergy').innerHTML = energyHtml(G.enemy);
+  $('playerEnergy').innerHTML = energyHtml(G.player);
+  $('enemyDeck').textContent = 'Deck ' + G.enemy.deck.length + ' · Hand ' + G.enemy.hand.length;
+  $('playerDeck').textContent = 'Deck ' + G.player.deck.length + ' · Hand ' + G.player.hand.length;
+  $('banner').textContent = G.over ? 'The duel is decided'
+    : G.busy ? 'The Queen is plotting…'
+    : G.selected ? 'Choose a target for ' + G.selected.card.name
+    : 'Your move';
+  $('endBtn').disabled = G.busy || G.over;
+
+  $('enemyBoard').innerHTML = G.enemy.board.length
+    ? G.enemy.board.map(m=>minionHtml(m,G.enemy)).join('')
+    : '<div class="empty">Her field is empty — strike while you can.</div>';
+  $('playerBoard').innerHTML = G.player.board.length
+    ? G.player.board.map(m=>minionHtml(m,G.player)).join('')
+    : '<div class="empty">Your warband awaits. Play a creature from your hand.</div>';
+
+  const targets = G.selected ? legalTargets(G.enemy) : null;
+  $('enemyHero').classList.toggle('targetable', !!(targets && targets.hero));
+
+  $('hand').innerHTML = G.player.hand.map((e,i)=>{
+    const c = e.card, ok = !G.busy && !G.over && canPlay(G.player,e);
+    return '<div class="card '+c.rarity+(ok?' playable':' unaffordable')+'" data-hand="'+i+'">'
+      + '<div class="cost">'+c.cost+'</div>'
+      + '<div class="glyph">'+c.glyph+'</div>'
+      + '<div class="cname">'+c.name+'</div>'
+      + '<div class="text">'+c.text+'</div>'
+      + (c.spell ? '<div class="stats"><span>✨</span><span>SPELL</span></div>'
+                 : '<div class="stats"><span class="atk">⚔'+c.atk+'</span><span class="hlth">♥'+c.hp+'</span></div>')
+      + '<div class="key">'+(i+1)+'</div></div>';
+  }).join('') || '<div class="empty" style="color:#8d7a63;font-style:italic">No cards in hand.</div>';
+
+  $('log').innerHTML = G.log.join('<br>');
+
+  document.querySelectorAll('#hand .card').forEach(el=>{
+    el.onclick = ()=>{ const e=G.player.hand[+el.dataset.hand];
+      if(e && !G.busy && !G.over && canPlay(G.player,e)){ G.selected=null; playCard(G.player,e); } };
+  });
+  document.querySelectorAll('#playerBoard .minion').forEach(el=>{
+    el.onclick = ()=>{
+      const m = G.player.board.find(x=>x.uid===+el.dataset.uid);
+      if(!m || G.busy || G.over || !m.ready) return;
+      G.selected = (G.selected===m) ? null : m; beep(660,.07); render();
+    };
+  });
+  document.querySelectorAll('#enemyBoard .minion').forEach(el=>{
+    el.onclick = ()=>{
+      if(!G.selected || G.busy || G.over) return;
+      const m = G.enemy.board.find(x=>x.uid===+el.dataset.uid);
+      if(m && legalTargets(G.enemy).minions.includes(m)){
+        const atk = G.selected; G.selected=null; attack(G.player, atk, G.enemy, m);
+      }
+    };
+  });
+}
+$('enemyHero').onclick = ()=>{
+  if(G.selected && !G.busy && !G.over && legalTargets(G.enemy).hero){
+    const atk = G.selected; G.selected=null; attack(G.player, atk, G.enemy, null);
+  }
+};
+$('endBtn').onclick = ()=>{
+  if(G.busy || G.over) return;
+  G.selected = null; log('You end your turn.'); enemyTurn();
+};
+$('restartBtn').onclick = ()=>{ $('endScreen').hidden=true; $('titleScreen').hidden=true; newGame(); };
+$('againBtn').onclick = ()=>{ $('endScreen').hidden=true; newGame(); };
+$('startBtn').onclick = ()=>{ $('titleScreen').hidden=true; beep(523,.2); };
+$('soundBtn').onclick = e=>{ soundOn=!soundOn; e.target.textContent='Sound: '+(soundOn?'on':'off'); };
+document.addEventListener('keydown', e=>{
+  if(!$('titleScreen').hidden){ if(e.key==='Enter'||e.key===' ') $('startBtn').click(); return; }
+  if(G.busy || G.over) return;
+  if(e.key==='e' || e.key==='E'){ $('endBtn').click(); return; }
+  if(e.key==='Escape'){ G.selected=null; render(); return; }
+  const n = parseInt(e.key,10);
+  if(n>=1 && n<=G.player.hand.length){
+    const entry = G.player.hand[n-1];
+    if(canPlay(G.player,entry)){ G.selected=null; playCard(G.player,entry); }
+  }
+});
+
+/* ---------- boot + reproducible screenshot states (?shot=title|play|win|lose) ---------- */
+newGame();
+const shot = params.get('shot');
+if(shot==='play' || shot==='win' || shot==='lose'){
+  $('titleScreen').hidden = true;
+  /* stage a mid-duel tableau deterministically */
+  G.turn = 6;
+  const stage = (side, ids)=>{ side.board = ids.map(id=>{ const c=byId[id];
+    return {uid:uid++, card:c, atk:c.atk, hp:c.hp, maxHp:c.hp, ready:side.isPlayer, justPlayed:false}; }); };
+  stage(G.enemy, ['golem','witch','hound']);
+  stage(G.player, ['knight','acolyte','lancer']);
+  G.enemy.hp = 17; G.player.hp = 21;
+  G.player.maxEnergy = 6; G.player.energy = 4;
+  G.enemy.maxEnergy = 6; G.enemy.energy = 0;
+  G.log = ['⚔️ <b>Dawn Paladin</b> holds the line.','She plays <b>Thorn Witch</b> (5/4).','— Turn 6: <b>your move</b> —'];
+  render();
+  if(shot==='win'){ G.enemy.hp = 0; G.over = true; showEnd(true); }
+  if(shot==='lose'){ G.player.hp = 0; G.over = true; showEnd(false); }
+}
+</script>
+</body>
+</html>

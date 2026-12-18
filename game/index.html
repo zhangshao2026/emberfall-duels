@@ -130,7 +130,9 @@ button.ghost{background:var(--panel);color:var(--ink);border-color:var(--line);f
 const $=id=>document.getElementById(id);
 for(let i=0;i<36;i++){const d=document.createElement('div');d.className='emberDot';const s=2+Math.random()*4;d.style.cssText=`left:${Math.random()*100}%;bottom:-10px;width:${s}px;height:${s}px;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*10}s`;$('embers').appendChild(d)}
 // Procedural SVG card art: layered shapes per element
-function art(kind,hue){const c=`hsl(${hue} 85% 62%)`,c2=`hsl(${(hue+40)%360} 85% 45%)`,bg=`hsl(${hue} 55% 16%)`;
+const artCache=new Map();
+function art(kind,hue){const key=`${kind}:${hue}`;if(artCache.has(key))return artCache.get(key);
+ const c=`hsl(${hue} 85% 62%)`,c2=`hsl(${(hue+40)%360} 85% 45%)`,bg=`hsl(${hue} 55% 16%)`;
  const shapes={flame:`<path d="M50 8 Q78 44 66 72 Q58 92 50 92 Q42 92 34 72 Q22 44 50 8Z" fill="${c}"/><path d="M50 40 Q64 60 56 78 Q50 86 44 78 Q36 60 50 40Z" fill="#ffe1a0"/>`,
  sword:`<path d="M50 6 L58 60 L50 70 L42 60Z" fill="#dfe9f5"/><rect x="34" y="68" width="32" height="7" rx="3" fill="${c}"/><rect x="46" y="75" width="8" height="16" rx="3" fill="#7a4a21"/>`,
  shield:`<path d="M50 8 L84 20 V48 Q84 78 50 94 Q16 78 16 48 V20Z" fill="${c2}" stroke="${c}" stroke-width="4"/><path d="M50 22 L70 30 V48 Q70 68 50 80 Q30 68 30 48 V30Z" fill="${c}" opacity=".55"/>`,
@@ -143,7 +145,8 @@ function art(kind,hue){const c=`hsl(${hue} 85% 62%)`,c2=`hsl(${(hue+40)%360} 85%
  wave:`<path d="M4 62 Q26 30 50 54 Q74 78 96 44 V96 H4Z" fill="${c}"/><path d="M4 44 Q26 16 50 38 Q74 60 96 28" stroke="#dff6ff" stroke-width="6" fill="none"/>`,
  gem:`<path d="M50 92 L16 38 L34 12 H66 L84 38Z" fill="${c}"/><path d="M16 38 H84 M34 12 L50 38 L66 12 M50 38 V92" stroke="#ffffff88" stroke-width="3" fill="none"/>`,
  wolf:`<path d="M22 30 L40 14 L50 30 L62 12 L78 32 Q84 62 50 90 Q16 62 22 30Z" fill="${c}"/><circle cx="40" cy="46" r="4" fill="#fff"/><circle cx="61" cy="46" r="4" fill="#fff"/><path d="M44 66 Q50 72 57 66" stroke="#fff" stroke-width="4" fill="none"/>`};
- return `<svg viewBox="0 0 100 100" width="72" height="72"><rect width="100" height="100" rx="10" fill="${bg}"/><circle cx="50" cy="52" r="40" fill="${c}" opacity=".16"/>${shapes[kind]||shapes.star}</svg>`}
+ const svg=`<svg viewBox="0 0 100 100" width="72" height="72"><rect width="100" height="100" rx="10" fill="${bg}"/><circle cx="50" cy="52" r="40" fill="${c}" opacity=".16"/>${shapes[kind]||shapes.star}</svg>`;
+ artCache.set(key,svg);return svg}
 const C=(n,cost,type,rar,artK,hue,atk,hp,txt,fx,kw)=>({n,cost,type,rar,artK,hue,atk,hp,txt,fx,kw});
 const CARDS=[
 C('Ember Squire',1,'MINION','common','sword',28,2,2,'Battlecry: gain 2 Armor.','armor2'),
@@ -204,7 +207,7 @@ function checkEnd(){if(S.over)return;if(S.foeHP<=0){S.over=true;S.score+=500+Mat
 function endScreen(win){$('endTitle').textContent=win?'VICTORY':'DEFEAT';$('endTitle').style.color=win?'var(--gold)':'var(--blood)';
  $('endSub').textContent=win?'THE EMBER THRONE IS YOURS':'THE ASHES CLAIM ANOTHER CHAMPION';
  $('endStats').innerHTML=`Final score <b style="color:var(--gold)">${S.score}</b> · Rounds ${S.round} · Health remaining ${Math.max(0,S.myHP)}`;
- setTimeout(()=>$('endOv').classList.add('on'),650);render()}
+ const duel=S;setTimeout(()=>{if(S===duel)$('endOv').classList.add('on')},650);render()}
 function playCard(i){if(S.over)return;const c=S.hand[i];if(!c||c.cost>S.energy){log('Not enough energy for <b>'+(c?c.n:'')+'</b>.');return}
  S.energy-=c.cost;S.hand.splice(i,1);S.score+=25;
  if(c.type==='MINION'){const m={n:c.n,atk:c.atk,hp:c.hp,artK:c.artK,hue:c.hue,kw:c.kw,fx:c.fx,canAtk:c.fx==='rush',frozen:false};S.my.push(m);log(`You summon <b>${c.n}</b>.`)}
@@ -218,32 +221,35 @@ function playCard(i){if(S.over)return;const c=S.hand[i];if(!c||c.cost>S.energy){
  if(fx==='meteor'){S.foe.forEach(m=>m.hp-=6);log('A meteor crashes into the enemy ranks!')}
  if(fx==='aoe4'){S.foe.forEach(m=>m.hp-=4);log('Phoenix fire scorches every enemy!')}
  if(fx==='buff'){S.my.forEach(m=>{m.atk+=2;m.hp+=2});log('Your champions surge with ember power!')}
- if(fx==='drain'){hurtFoe(4);healMe(4)}
+ if(fx==='drain'){healMe(4);hurtFoe(4)}
  if(fx==='banner'){S.armor+=6;draw(1)}
  if(fx==='heart'){S.armor+=10;healMe(6);draw(2)}
  cleanup();render()}
-function cleanup(){S.foe.filter(m=>m.hp<=0).forEach(()=>S.score+=60);
- S.my.filter(m=>m.hp<=0&&m.fx==='death3').forEach(()=>{hurtFoe(3);S.foe.forEach(f=>f.hp-=3)});
- S.foe=S.foe.filter(m=>m.hp>0);S.my=S.my.filter(m=>m.hp>0);if(S.sel!==null&&!S.my[S.sel])S.sel=null}
+function cleanup(){const selected=S.my[S.sel],deathDamage=3*S.my.filter(m=>m.hp<=0&&m.fx==='death3').length;
+ if(deathDamage)S.foe.forEach(m=>m.hp-=deathDamage);
+ S.foe.filter(m=>m.hp<=0).forEach(()=>S.score+=60);
+ S.foe=S.foe.filter(m=>m.hp>0);S.my=S.my.filter(m=>m.hp>0);S.sel=selected?.hp>0?S.my.indexOf(selected):null;
+ if(deathDamage)hurtFoe(deathDamage)}
 function clickMinion(side,i,el){if(S.over)return;
  if(side==='my'){const m=S.my[i];if(m.canAtk&&!m.frozen){S.sel=S.sel===i?null:i;log(S.sel!==null?`<b>${m.n}</b> ready — choose a target.`:'');render()}return}
  if(S.sel!==null){const a=S.my[S.sel],d=S.foe[i];
   const taunts=S.foe.filter(m=>m.kw==='TAUNT');if(taunts.length&&d.kw!=='TAUNT'){log('A <b>Taunt</b> minion blocks the way!');return}
   d.hp-=a.atk;a.hp-=d.atk;a.canAtk=false;S.sel=null;floatText(el,'-'+a.atk);S.score+=a.atk*8;
+  if(a.kw==='LIFESTEAL')healMe(a.atk);
   log(`<b>${a.n}</b> strikes <b>${d.n}</b>!`);cleanup();render()}}
 function attackFace(){const a=S.my[S.sel];if(!a)return;const taunts=S.foe.filter(m=>m.kw==='TAUNT');
  if(taunts.length){log('A <b>Taunt</b> minion blocks the way!');return}
- a.canAtk=false;S.sel=null;log(`<b>${a.n}</b> hits the Warlord for ${a.atk}!`);hurtFoe(a.atk);render()}
-function foeTurnSetup(){const r=S.round;const moves=[{label:`⚔ Strike for ${3+r}`,fn:()=>hurtMe(3+r)},{label:'🔥 Summon a minion',fn:summonFoe},{label:`☄ Ember blast ${2+r} to all your minions`,fn:()=>{S.my.forEach(m=>m.hp-=2+((r/2)|0));cleanup()}},{label:`⚔ Heavy blow for ${5+r}`,fn:()=>hurtMe(5+r)}];
+ a.canAtk=false;S.sel=null;log(`<b>${a.n}</b> hits the Warlord for ${a.atk}!`);if(a.kw==='LIFESTEAL')healMe(a.atk);hurtFoe(a.atk);render()}
+function foeTurnSetup(){const r=S.round,blast=2+Math.floor(r/2);const moves=[{label:`⚔ Strike for ${3+r}`,fn:()=>hurtMe(3+r)},{label:'🔥 Summon a minion',fn:summonFoe},{label:`☄ Ember blast ${blast} to all your minions`,fn:()=>{S.my.forEach(m=>m.hp-=blast)}},{label:`⚔ Heavy blow for ${5+r}`,fn:()=>hurtMe(5+r)}];
  S.intent=moves[Math.random()*moves.length|0]}
 function summonFoe(){if(S.foe.length>=5)return;const f=FOES[Math.random()*FOES.length|0];const scale=(S.round/3)|0;
  S.foe.push({n:f[0],atk:f[1]+scale,hp:f[2]+scale,artK:f[3],hue:f[4],kw:f[0].includes('Guard')||f[0].includes('Titan')?'TAUNT':'',canAtk:false,frozen:false})}
 function endTurn(){if(S.over)return;S.sel=null;
- S.foe.forEach(m=>{if(S.over)return;if(m.frozen){m.frozen=false;return}
-  const taunts=S.my.filter(x=>x.kw==='TAUNT');
-  if(taunts.length){const t=taunts[0];t.hp-=m.atk;m.hp-=t.atk;log(`<b>${m.n}</b> crashes into <b>${t.n}</b>.`)}
-  else{hurtMe(m.atk);log(`<b>${m.n}</b> hits you for ${m.atk}.`)}});
- cleanup();if(S.over){render();return}
+ for(const m of S.foe){if(S.over)break;if(m.hp<=0)continue;if(m.frozen){m.frozen=false;continue}
+  const t=S.my.find(x=>x.kw==='TAUNT');
+  if(t){t.hp-=m.atk;m.hp-=t.atk;log(`<b>${m.n}</b> crashes into <b>${t.n}</b>.`);cleanup()}
+  else{hurtMe(m.atk);log(`<b>${m.n}</b> hits you for ${m.atk}.`)}}
+ if(S.over){render();return}
  if(S.intent)S.intent.fn();cleanup();if(S.over){render();return}
  if(S.round%2===0)summonFoe();
  S.round++;S.maxE=Math.min(10,S.maxE+1);S.energy=S.maxE;draw(2);
@@ -257,7 +263,9 @@ $('helpClose').onclick=()=>$('helpOv').classList.remove('on');
 function showColl(){$('collectionGrid').innerHTML=CARDS.map((c,i)=>cardHTML(c,i)).join('');$('collOv').classList.add('on')}
 $('collBtn').onclick=showColl;$('titleCollBtn').onclick=showColl;$('endCollBtn').onclick=showColl;
 $('collClose').onclick=()=>$('collOv').classList.remove('on');
-document.addEventListener('keydown',e=>{if(e.key>='1'&&e.key<='7')playCard(+e.key-1);if(e.code==='Space'){e.preventDefault();endTurn()}});
+document.addEventListener('keydown',e=>{if(document.querySelector('.overlay.on'))return;
+ if(/^[1-7]$/.test(e.key))playCard(+e.key-1);
+ if(e.code==='Space'&&!e.target.closest?.('button')){e.preventDefault();endTurn()}});
 // Screenshot / demo states
 const shot=new URLSearchParams(location.search).get('shot');
 newGame();
@@ -265,9 +273,9 @@ if(shot==='battle'||shot==='victory'){S.round=6;S.maxE=7;S.energy=5;S.score=1240
  S.my=[{n:'Storm Knight',atk:5,hp:4,artK:'bolt',hue:48,kw:'RUSH',canAtk:true},{n:'Ember Golem',atk:5,hp:6,artK:'gem',hue:20,kw:'TAUNT',canAtk:true},{n:'Thorn Dryad',atk:4,hp:5,artK:'leaf',hue:130,kw:'LIFESTEAL',canAtk:false}];
  S.foe=[{n:'Magma Titan',atk:6,hp:5,artK:'dragon',hue:8,kw:'TAUNT'},{n:'Void Hound',atk:5,hp:3,artK:'wolf',hue:275,kw:''},{n:'Frost Revenant',atk:4,hp:2,artK:'frost',hue:200,kw:'',frozen:true}];
  S.hand=[CARDS[12],CARDS[13],CARDS[14],CARDS[18],CARDS[22]];
- S.intent={label:'⚔ Heavy blow for 11'};log('<b>Phoenix Matriarch</b> scorches the enemy ranks! The Warlord reels — finish him!');render();
+ S.intent={label:'⚔ Heavy blow for 11',fn:()=>hurtMe(11)};log('<b>Phoenix Matriarch</b> scorches the enemy ranks! The Warlord reels — finish him!');render();
  setTimeout(()=>{floatText($('foeHero'),'-9');floatText($('myHero'),'+4','heal')},250)}
 if(shot==='collection')showColl();
-if(shot==='victory'){S.foeHP=0;S.score=2875;endScreen(true);$('endOv').classList.add('on')}
+if(shot==='victory'){S.foeHP=0;S.score=2875;S.over=true;endScreen(true);$('endOv').classList.add('on')}
 if(!shot||shot==='title')$('titleOv').classList.add('on');
 </script></body></html>

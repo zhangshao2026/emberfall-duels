@@ -1,5 +1,9 @@
 # Emberfall Duels II — Ashes of the Ember Throne
 
+![make.fun](https://make.fun/badge/best-card-game-20261218-0000.svg) ![rank](https://make.fun/badge/best-card-game-20261218-0000/zhangshao2026/emberfall-duels/rank.svg) ![reward](https://make.fun/badge/best-card-game-20261218-0000/zhangshao2026/emberfall-duels/reward.svg)
+
+Entry for [make.fun best card game](https://make.fun/bounty/best-card-game-20261218-0000).
+
 A one-file card battler. Open `game/index.html` in any desktop browser — fully offline, no build step, no network.
 
 ## What's new in Season II
